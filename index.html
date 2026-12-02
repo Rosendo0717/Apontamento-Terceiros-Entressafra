@@ -203,7 +203,7 @@ textarea{resize:vertical;min-height:64px}
       <h2>Empresa</h2>
       <div class="row"><strong id="cEmp"></strong><button class="btn small" id="bSwitch">Trocar empresa</button></div>
     </section>
-    <section class="card" hidden>
+    <section class="card">
       <h2>Funcionários <span class="mono" id="cFCnt"></span></h2>
       <p class="hint">Para incluir ou tirar alguém da lista, fale com a usina.</p>
       <div class="tscroll"><table class="list" id="tFunc"></table></div>
@@ -392,7 +392,7 @@ async function carregarBase(){
     s.forEach(x=>x.sk=x.desc+"¦"+x.local+"¦"+x.ordem);
     const qd={}; s.forEach(x=>{ const k=x.mod+"¦"+x.rec; (qd[k] ||= {})[x.q]=((qd[k]||{})[x.q]||0)+1; });
     BES={s, mods:[...new Set(s.map(x=>x.mod))].sort((a,b)=>a.localeCompare(b,"pt")),
-      areas:[...new Set(s.map(x=>x.area))].sort((a,b)=>a.localeCompare(b,"pt")),
+      areas:[...new Set(s.map(x=>x.area))].filter(a=>a!=="(sem área)").sort((a,b)=>a.localeCompare(b,"pt")),
       qPadrao:(m,r)=>{ const c=qd[m+"¦"+r]||{}; return +(Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||1); } };
   }catch(e){ BES_ERR="Não foi possível carregar a base de ordens. Abra o formulário com internet uma vez."; }
   if(tab==="apont" && passo===3 && S.empresa) renderApont();
@@ -402,9 +402,9 @@ const recursosDe = m => BES ? uniq(BES.s.filter(x=>x.mod===m).map(x=>x.rec)) : [
 const servEq = eq => BES ? BES.s.filter(x=>x.mod===eq.mod && x.rec===eq.rec) : [];
 const findOrd = n => day().ordens[n];
 const pkey = l => l.nome;
-const qtdL = l => Math.max(1, +l.qtd||1);
+const qtdL = l => 1;
 const hhL = l => Math.max(0,total(l))*qtdL(l);
-const pessoasDe = ls => { const m={}; ls.forEach(l=>m[pkey(l)]=Math.max(m[pkey(l)]||0,qtdL(l))); return Object.values(m).reduce((a,b)=>a+b,0); };
+const pessoasDe = ls => new Set(ls.map(pkey)).size;
 
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true, 3200); }
 
@@ -635,21 +635,21 @@ async function baixarPeriodo(){
   try{
     const j=await admPost({acao:"relatorio", senha:ADM.senha, empresa:emp, de:fmtD(de), ate:fmtD(ate)});
     if(!j.ok){ msg.textContent = j.erro==="ação desconhecida" || !j.erro ? "Atualize o script do Google (Codigo.gs novo) para usar esta planilha." : "Não deu certo: "+j.erro; return; }
-    const L=(j.linhas||[]).map(r=>({...r, iso:brIso(r.data), hor:hmMin(r.total)||0, tot:hmMin(r.hh)??((hmMin(r.total)||0)*(+r.pessoas||1)), lt:hmMin(r.ltTempo)}));
+    const L=(j.linhas||[]).map(r=>({...r, iso:brIso(r.data), tot:hmMin(r.total)||0, lt:hmMin(r.ltTempo)}));
     if(!L.length){ msg.textContent=`Nenhum apontamento recebido de ${emp} entre ${fmtD(de)} e ${fmtD(ate)}.`; return; }
     L.sort((a,b)=>a.iso.localeCompare(b.iso)||String(a.equipe).localeCompare(String(b.equipe))||a.nome.localeCompare(b.nome,"pt"));
     const T=m=>m==null?"":tv(m), D=m=>({s:4, v:(m/1440).toFixed(10)});
-    const ab1={nome:"APONTAMENTO", head:["DATA","EQUIPE","MODALIDADE","RECURSO","PESSOAS","ENTRADA","SAÍDA ALMOÇO","VOLTA ALMOÇO","SAÍDA","HORAS","HH","ORDEM","ÁREA","SUB-ÁREA","LOCAL DE INSTALAÇÃO","DESCRIÇÃO SERVIÇOS","STATUS DA ORDEM","INÍCIO ESPERA LT","FIM ESPERA LT","TEMPO ESPERA LT","OBSERVAÇÃO","ENCARREGADO","ENVIO Nº"],
-      widths:[11,11,18,22,9,9,13,13,9,9,9,11,22,26,30,48,16,12,12,12,30,20,9],
-      rows:L.map(r=>[{s:2,v:serial(r.iso)}, r.equipe||"", r.modalidade||"", r.nome, Number(r.pessoas)||"", T(hmMin(r.entrada)), T(hmMin(r.saidaAlm)), T(hmMin(r.voltaAlm)), T(hmMin(r.saida)), D(r.hor), D(r.tot), Number(r.ordem)||r.ordem, r.setor||"", r.solicitante||"", r.local||"", r.desc||"", r.status||"", T(hmMin(r.ltIni)), T(hmMin(r.ltFim)), r.lt!=null?D(r.lt):"", r.obs||"", r.encarregado||"", Number(r.envio)||""])};
+    const ab1={nome:"APONTAMENTO", head:["DATA","EQUIPE","MODALIDADE","RECURSO","MATRÍCULA","COLABORADOR","ENTRADA","SAÍDA ALMOÇO","VOLTA ALMOÇO","SAÍDA","TOTAL","ORDEM","ÁREA","SUB-ÁREA","LOCAL DE INSTALAÇÃO","DESCRIÇÃO SERVIÇOS","STATUS DA ORDEM","INÍCIO ESPERA LT","FIM ESPERA LT","TEMPO ESPERA LT","OBSERVAÇÃO","ENCARREGADO","ENVIO Nº"],
+      widths:[11,11,18,12,12,32,9,13,13,9,9,11,22,26,30,48,16,12,12,12,30,20,9],
+      rows:L.map(r=>[{s:2,v:serial(r.iso)}, r.equipe||"", r.modalidade||"", r.recurso||"", r.mat||"", r.nome, T(hmMin(r.entrada)), T(hmMin(r.saidaAlm)), T(hmMin(r.voltaAlm)), T(hmMin(r.saida)), D(r.tot), Number(r.ordem)||r.ordem, r.setor||"", r.solicitante||"", r.local||"", r.desc||"", r.status||"", T(hmMin(r.ltIni)), T(hmMin(r.ltFim)), r.lt!=null?D(r.lt):"", r.obs||"", r.encarregado||"", Number(r.envio)||""])};
     const dias=[...new Set(L.map(r=>r.iso))].sort(), pes={};
-    L.forEach(r=>{ const k=r.nome; (pes[k] ||= {mat:r.modalidade||"", nome:r.nome, d:{}}).d[r.iso]=(pes[k].d[r.iso]||0)+r.tot; });
-    const ab2={nome:"RESUMO", head:["RECURSO","MODALIDADE","DIAS TRABALHADOS","TOTAL HH",...dias.map(fmtD)], widths:[24,18,10,10,...dias.map(()=>9)],
+    L.forEach(r=>{ const k=r.nome; (pes[k] ||= {mat:r.mat||"", nome:r.nome, d:{}}).d[r.iso]=(pes[k].d[r.iso]||0)+r.tot; if(r.mat) pes[k].mat=r.mat; });
+    const ab2={nome:"RESUMO", head:["COLABORADOR","MATRÍCULA","DIAS TRABALHADOS","TOTAL HH",...dias.map(fmtD)], widths:[32,12,10,10,...dias.map(()=>9)],
       rows:Object.values(pes).sort((a,b)=>a.nome.localeCompare(b.nome,"pt")).map(p=>{ const tot=Object.values(p.d).reduce((a,b)=>a+b,0); return [p.nome, p.mat, Object.keys(p.d).length, D(tot), ...dias.map(x=>p.d[x]!=null?D(p.d[x]):"")]; })};
     const tdia=dias.map(x=>L.filter(r=>r.iso===x).reduce((a,r)=>a+r.tot,0)); ab2.rows.push(["TOTAL DO DIA","","",D(tdia.reduce((a,b)=>a+b,0)),...tdia.map(D)]);
     const ords={}; L.forEach(r=>{ const o=(ords[r.ordem] ||= {ordem:r.ordem, setor:r.setor, resp:r.solicitante, desc:r.desc, status:r.status, hh:0, dias:new Set(), pes:new Set(), lt:{} , ult:""});
       o.hh+=r.tot; o.dias.add(r.iso); o.pes.add(r.nome); if(r.lt!=null) o.lt[r.iso]=r.lt; if(r.iso>=o.ult){ o.ult=r.iso; o.status=r.status; o.desc=r.desc||o.desc; } });
-    const ab3={nome:"ORDENS", head:["ORDEM","ÁREA","SUB-ÁREA","DESCRIÇÃO SERVIÇOS","STATUS (ÚLTIMO DIA)","DIAS","RECURSOS","TOTAL HH","ESPERA LT TOTAL"], widths:[11,20,20,48,16,8,9,10,12],
+    const ab3={nome:"ORDENS", head:["ORDEM","ÁREA","SUB-ÁREA","DESCRIÇÃO SERVIÇOS","STATUS (ÚLTIMO DIA)","DIAS","PESSOAS","TOTAL HH","ESPERA LT TOTAL"], widths:[11,20,20,48,16,8,9,10,12],
       rows:Object.values(ords).sort((a,b)=>String(a.ordem).localeCompare(String(b.ordem))).map(o=>{ const lt=Object.values(o.lt).reduce((a,b)=>a+b,0); return [Number(o.ordem)||o.ordem, o.setor||"", o.resp||"", o.desc||"", o.status||"", o.dias.size, o.pes.size, D(o.hh), lt?D(lt):""]; })};
     const blob=buildXlsxMulti([ab1,ab2,ab3]), nome=`APONT_ES_PERIODO_${empSlug(emp)}_${de}_a_${ate}.xlsx`;
     if(downloadsP){ const dl=await downloadsP; if(dl){ try{ await dl.save({filename:nome, data:blob}); msg.textContent=`Planilha baixada: ${L.length} linhas, ${dias.length} dias.`; return; }catch(e){ if(e?.code==="declined") return; } } }
@@ -684,22 +684,22 @@ let downloadsP = null;
 try { if(window.claude?.use) downloadsP = window.claude.use("downloads").catch(()=>null); } catch(e){}
 
 function buildDay(){
-  const d=day(), head=["EMPRESA","DATA","EQUIPE","MODALIDADE","RECURSO","PESSOAS","ENTRADA","SAÍDA ALMOÇO","VOLTA ALMOÇO","SAÍDA","HORAS","HH","ORDEM","ÁREA","SUB-ÁREA","LOCAL DE INSTALAÇÃO","DESCRIÇÃO SERVIÇOS","STATUS DA ORDEM","FORA DA BASE","INÍCIO ESPERA LT","FIM ESPERA LT","TEMPO ESPERA LT","OBSERVAÇÃO","ENCARREGADO"];
+  const d=day(), head=["EMPRESA","DATA","EQUIPE","MODALIDADE","RECURSO","MATRÍCULA","COLABORADOR","ENTRADA","SAÍDA ALMOÇO","VOLTA ALMOÇO","SAÍDA","TOTAL","ORDEM","ÁREA","SUB-ÁREA","LOCAL DE INSTALAÇÃO","DESCRIÇÃO SERVIÇOS","STATUS DA ORDEM","FORA DA BASE","INÍCIO ESPERA LT","FIM ESPERA LT","TEMPO ESPERA LT","OBSERVAÇÃO","ENCARREGADO"];
   const eqDe = l => d.equipes.find(e=>e.id===l.eq)||{}, oDe = l => (eqDe(l).ordens||[]).find(x=>x.k===l.ok)||{};
   const eqN = l => (d.equipes.find(e=>e.id===l.eq)||{}).n || 0;
   const lin=[...d.linhas].sort((a,b)=>eqN(a)-eqN(b)||a.nome.localeCompare(b.nome,"pt")||a.in-b.in);
   const rows = lin.map(l=>{ const o=findOrd(l.ordem)||{}; const ov=almOverlap(l);
     const ai = ov? Math.max(l.in,J.almIni):null, af = ov? Math.min(l.out,J.almFim):null;
-    return [S.empresa, {s:2,v:serial(curDate)}, eqN(l)?"Equipe "+eqN(l):"", eqDe(l).mod||"", l.nome, qtdL(l), tv(l.in), ai!=null?tv(ai):"", af!=null?tv(af):"", tv(l.out%1440), {s:4,v:(total(l)/1440).toFixed(10)}, {s:4,v:(hhL(l)/1440).toFixed(10)}, Number(l.ordem), o.setor||"", o.solicitante||"", o.local||"", o.desc||"", d.status[l.ordem]||o.status||"", oDe(l).fora?"SIM":"",
+    return [S.empresa, {s:2,v:serial(curDate)}, eqN(l)?"Equipe "+eqN(l):"", eqDe(l).mod||"", eqDe(l).rec||"", matOf(l), l.nome, tv(l.in), ai!=null?tv(ai):"", af!=null?tv(af):"", tv(l.out%1440), {s:4,v:(total(l)/1440).toFixed(10)}, Number(l.ordem), o.setor||"", o.solicitante||"", o.local||"", o.desc||"", d.status[l.ordem]||o.status||"", oDe(l).fora?"SIM":"",
       temLT(o)?tv(o.ltIni):"", temLT(o)?tv(o.ltFim):"", temLT(o)?{s:4,v:((o.ltFim-o.ltIni)/1440).toFixed(10)}:"", l.obs||"", S.enc.trim()]; });
-  const blob = buildXlsx(rows, head, [16,11,11,18,22,9,9,13,13,9,9,9,11,22,26,30,48,16,11,12,12,12,30,20]);
+  const blob = buildXlsx(rows, head, [16,11,11,18,12,12,32,9,13,13,9,9,11,22,26,30,48,16,11,12,12,12,30,20]);
   const envioN = d.envios.length+1, br=curDate.split("-").reverse().join("/");
   const fname = `APONT_ES_${empSlug(S.empresa)}_${curDate}${envioN>1?"_REENVIO"+envioN:""}.xlsx`;
   const hh=hhDe(lin), n=pessoasDe(lin), nOrd=new Set(lin.map(l=>l.ordem)).size;
   const subject = `APONTAMENTO ENTRESSAFRA | ${S.empresa} | ${br}`;
   const body = [`Segue em anexo o apontamento de ${S.empresa} do dia ${br} (${WD[new Date(curDate+"T12:00:00").getDay()]}).`, "",
-    `Encarregado: ${S.enc.trim()}`, `Pessoas: ${n} | HH: ${durTxt(hh)} | Ordens: ${nOrd} | Recursos: ${d.equipes.length}`, "",
-    ...d.equipes.map(eq=>`${eqNome(eq)} · ${eq.rec} (${eq.mod}): ${eq.qtd} pessoa(s) · ordem(ns) ${eq.ordens.map(o=>o.ordem).join(", ")}`), "",
+    `Encarregado: ${S.enc.trim()}`, `Pessoas: ${n} | Ordens: ${nOrd} | Equipes: ${d.equipes.length}`, "",
+    ...d.equipes.map(eq=>`${eqNome(eq)} · ${eq.rec} (${eq.mod}): ${eq.membros.length} pessoa(s) · ordem(ns) ${eq.ordens.map(o=>o.ordem).join(", ")}`), "",
     `RDO em PDF anexo: um arquivo por equipe (${d.equipes.length}).`,
     ...(envioN>1?["", `REENVIO ${envioN} (substitui o envio anterior)`, `Motivo: ${(d.motivo||"").trim()}`]:[]),
     "", "Enviado pelo formulário de Apontamento Terceiros Entressafra."].join("\r\n");
@@ -751,7 +751,7 @@ function payloadLinhas(d){
   return [...d.linhas].sort((a,b)=>a.nome.localeCompare(b.nome,"pt")||a.in-b.in).map(l=>{ const o=findOrd(l.ordem)||{}, ov=almOverlap(l);
     const eq=d.equipes.find(e=>e.id===l.eq);
     const oe=eq?(eq.ordens.find(x=>x.k===l.ok)||{}):{};
-    return {equipe:eq?eqNome(eq):"", mat:"", nome:l.nome, modalidade:eq?eq.mod||"":"", pessoas:qtdL(l), hh:hm(hhL(l)), local:o.local||"", fora:oe.fora?"SIM":"", ordem:l.ordem, entrada:hm(l.in), saidaAlm:ov?hm(Math.max(l.in,J.almIni)):"", voltaAlm:ov?hm(Math.min(l.out,J.almFim)):"",
+    return {equipe:eq?eqNome(eq):"", mat:matOf(l), nome:l.nome, modalidade:eq?eq.mod||"":"", recurso:eq?eq.rec||"":"", local:o.local||"", fora:oe.fora?"SIM":"", ordem:l.ordem, entrada:hm(l.in), saidaAlm:ov?hm(Math.max(l.in,J.almIni)):"", voltaAlm:ov?hm(Math.min(l.out,J.almFim)):"",
       saida:hm(l.out), total:hm(total(l)), setor:o.setor||"", solicitante:o.solicitante||respSetor(o.setor)||"", desc:o.desc||"", status:d.status[l.ordem]||o.status||"", obs:l.obs||"",
       ltIni:temLT(o)?hm(o.ltIni):"", ltFim:temLT(o)?hm(o.ltFim):"", ltTempo:temLT(o)?hm(o.ltFim-o.ltIni):""}; });
 }
@@ -1063,10 +1063,10 @@ async function buildRdo(d=day(), envioN=d.envios.length+1){
     P.text(bx+bw+8, y+9.5, av==null?"não informado":av+"%", {f:"b", sz:9, c:av==null?COR.alerta:COR.txt}); y+=18;
     if(feito){ para("Feito hoje:", {f:"b", sz:8.5}); para(feito, {sz:9}); }
     y+=4;
-    const rows=ls.map(l=>{ const ov=almOverlap(l); return [l.nome+(l.obs?"\nObs.: "+l.obs:""), String(qtdL(l)), hm(l.in), hm(l.out)+(l.out>1440?" (+1)":""), ov?hm(Math.max(l.in,J.almIni))+"–"+hm(Math.min(l.out,J.almFim)):"—", durTxt(total(l)), durTxt(hhL(l))]; });
-    const tt=hhDe(ls), np=pessoasDe(ls);
-    rows.push(Object.assign([`Total da ordem · ${np} ${np>1?"pessoas":"pessoa"}`,"","","","","",durTxt(tt)], {b:true}));
-    table([{t:"Recurso",w:.27},{t:"Pessoas",w:.1,a:"center"},{t:"Entrada",w:.11,a:"center"},{t:"Saída",w:.12,a:"center"},{t:"Almoço",w:.14,a:"center"},{t:"Horas",w:.12,a:"right"},{t:"HH",w:.14,a:"right"}], rows);
+    const rows=ls.map(l=>{ const ov=almOverlap(l); return [l.nome+(l.obs?"\nObs.: "+l.obs:""), matOf(l)||"—", hm(l.in), hm(l.out)+(l.out>1440?" (+1)":""), ov?hm(Math.max(l.in,J.almIni))+"–"+hm(Math.min(l.out,J.almFim)):"—", durTxt(total(l))]; });
+    const tt=ls.reduce((a,l)=>a+Math.max(0,total(l)),0), np=new Set(ls.map(pkey)).size;
+    rows.push(Object.assign([`Total da ordem · ${np} ${np>1?"pessoas":"pessoa"}`,"","","","",durTxt(tt)], {b:true}));
+    table([{t:"Colaborador",w:.37},{t:"Matrícula",w:.15},{t:"Entrada",w:.11,a:"center"},{t:"Saída",w:.12,a:"center"},{t:"Almoço",w:.13,a:"center"},{t:"Total",w:.12,a:"right"}], rows);
     y+=10;
   });
 
@@ -1151,7 +1151,7 @@ function moverDia(de, para){
   S.dias[kPara]=d; delete S.dias[kDe]; d.rascBase=""; apagarRascunho(S.empresa, de); curDate=para; trocaData=null; save(); renderApont(); renderQ();
   toast(`Apontamento movido para ${fmtD(para)}.`+(pend.length?" O envio que estava aguardando internet foi cancelado: envie de novo.":""));
 }
-const PASSOS = [[1,"Empresa"],[2,"Início"],[3,"Recursos"],[4,"Avanço"],[5,"Revisão"]];
+const PASSOS = [[1,"Empresa"],[2,"Início"],[3,"Equipes"],[4,"Avanço"],[5,"Revisão"]];
 const eqNome = eq => "Equipe "+eq.n;
 const linhasEq = (d,eq) => d.linhas.filter(l=>l.eq===eq.id);
 const hhDe = ls => ls.reduce((a,l)=>a+hhL(l),0);
@@ -1226,8 +1226,8 @@ function issues3(d=day()){
   const out=[];
   if(!d.equipes.length) out.push("Crie pelo menos uma equipe.");
   d.equipes.forEach(eq=>{ const nm=eqNome(eq);
-    if(!eq.membros.length) out.push(`${nm}: escolha o recurso.`);
-    if(!(eq.qtd>=1)) out.push(`${nm}: informe quantas pessoas tem no recurso.`);
+    if(!eq.rec) out.push(`${nm}: escolha o recurso.`);
+    if(!eq.membros.length) out.push(`${nm}: coloque pelo menos uma pessoa.`);
     if(!eq.ordens.length) out.push(`${nm}: adicione pelo menos uma ordem.`);
     eq.ordens.forEach((o,i)=>{ const e=ordErr(o); if(e) out.push(`${nm}, ordem ${o.ordem||i+1}: ${e.charAt(0).toLowerCase()+e.slice(1)}`);
       const a=o.ltIni!=null, b=o.ltFim!=null;
@@ -1302,22 +1302,28 @@ function html3(){
   const d=day();
   if(!BES) return `<section class="card"><div class="empty">${BES_ERR||"Carregando a base de ordens…"}</div></section>`;
   const op=(lista, sel, vazio="Escolha…")=>`<option value="">${vazio}</option>`+lista.map(v=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(v)}</option>`).join("")+(sel && !lista.includes(sel)?`<option value="${esc(sel)}" selected>${esc(sel)}</option>`:"");
-  const nv=S.esNovo ||= {mod:"", rec:"", qtd:""};
-  const recs=recursosDe(nv.mod);
-  const novoHTML = `<section class="card"><h2>Adicionar recurso</h2>
-    <p class="hint">Escolha a modalidade e o recurso (a equipe) que trabalhou hoje. O número entre colchetes da base (ex.: MEC-001[2]) é a quantidade de pessoas; ajuste se hoje foi diferente.</p>
+  const nv=S.esNovo ||= {mod:"", rec:""};
+  const recs=recursosDe(nv.mod), fs=funcs(), used=usedFull(), disp=fs.filter(f=>!used.has(f.nome));
+  const naEq = nome => d.equipes.filter(e=>e.membros.includes(nome)).map(e=>eqNome(e)+(e.rec?" ("+e.rec+")":""));
+  const pessoasHTML = !fs.length ? `<div class="empty">Nenhum funcionário cadastrado para esta empresa. Cadastre na aba Cadastro ou fale com a usina.</div>`
+    : !disp.length ? `<div class="empty">Todo mundo já está numa equipe com o dia completo.</div>`
+    : `<div class="people" id="people">${disp.map(f=>{ const em=naEq(f.nome); return `<label class="person"><input type="checkbox" value="${esc(f.nome)}"><span><span class="nm">${esc(f.nome)}</span>${f.mat||em.length?`<br><span class="mt">${[f.mat, em.length?"já na "+em.join(", "):""].filter(Boolean).map(esc).join(" · ")}</span>`:""}</span></label>`; }).join("")}</div>
+      <div class="row"><button class="btn small ghost" id="bTodosDisp">Marcar todos</button><button class="btn small primary" id="bNovaEq" ${nv.rec?"":"disabled"}>Criar equipe ${nv.rec?esc(nv.rec)+" ":""}com os marcados</button>${d.equipes.map(e=>`<button class="btn small" data-colocar="${e.id}">Colocar na ${eqNome(e)}${e.rec?" · "+esc(e.rec):""}</button>`).join("")}</div>`;
+  const novoHTML = `<section class="card"><h2>Montar equipe</h2>
+    <p class="hint">Escolha a modalidade e o recurso (ex.: MEC-001), marque as pessoas que trabalharam nele e toque em “Criar equipe”.</p>
     <div class="grid">
       <label class="f">Modalidade<select id="esMod">${op(BES.mods, nv.mod)}</select></label>
       <label class="f">Nome do recurso<select id="esRec" ${nv.mod?"":"disabled"}>${op(recs, nv.rec, nv.mod?"Escolha…":"Escolha a modalidade primeiro")}</select></label>
-      <label class="f">Pessoas no recurso<input id="esQtd" type="number" min="1" max="99" inputmode="numeric" value="${esc(nv.qtd)}" placeholder="${nv.rec?BES.qPadrao(nv.mod,nv.rec):""}"></label>
     </div>
-    <div class="row"><button class="btn primary" id="bNovoRec" ${nv.rec?"":"disabled"}>Adicionar recurso</button></div></section>`;
+    ${nv.rec && BES.qPadrao(nv.mod,nv.rec)>1 ? `<p class="hint">Na programação, o ${esc(nv.rec)} está previsto com ${BES.qPadrao(nv.mod,nv.rec)} pessoas.</p>` : ""}
+    <h3 style="margin:6px 0 0">Pessoas disponíveis</h3>
+    ${pessoasHTML}</section>`;
   const eqHTML = d.equipes.map(eq=>{ const ls=linhasEq(d,eq), sv=servEq(eq);
     return `<div class="eqcard" data-eqc="${eq.id}">
-      <div class="eqhead"><h3>${eqNome(eq)} · ${esc(eq.rec||"sem recurso")}</h3><span class="row"><span class="chip info">${eq.qtd} ${eq.qtd==1?"pessoa":"pessoas"} · ${durTxt(hhDe(ls))} HH</span>
-        <button class="btn small ghost danger" data-rmeq="${eq.id}">${confRm==="eq:"+eq.id?"Confirmar remoção":"Remover recurso"}</button></span></div>
-      <div class="grid"><span class="hint" style="align-self:center">Modalidade: <b>${esc(eq.mod||"—")}</b></span>
-        <label class="f">Pessoas no recurso hoje<input type="number" min="1" max="99" inputmode="numeric" data-eqqtd="${eq.id}" value="${eq.qtd}"></label></div>
+      <div class="eqhead"><h3>${eqNome(eq)} · ${esc(eq.rec||"sem recurso")}</h3><span class="row"><span class="chip info">${eq.membros.length} ${eq.membros.length===1?"pessoa":"pessoas"} · ${durTxt(hhDe(ls))}</span>
+        <button class="btn small ghost danger" data-rmeq="${eq.id}">${confRm==="eq:"+eq.id?"Confirmar remoção":"Remover equipe"}</button></span></div>
+      <span class="hint">Modalidade: <b>${esc(eq.mod||"—")}</b></span>
+      <div class="mchips">${eq.membros.map(n=>`<span class="mchip">${esc(n)}<button type="button" data-rmm="${eq.id}" data-nome="${esc(n)}" aria-label="Tirar ${esc(n)} da equipe">×</button></span>`).join("") || `<span class="hint">Marque pessoas acima e toque em “Colocar na ${eqNome(eq)}”.</span>`}</div>
       ${eq.ordens.map((o,i)=>{ const lo=ls.filter(l=>l.ok===o.k), alerta=lo.some(l=>l.custom||lineFlags(l,d.linhas).some(f=>f[0]!=="info"));
         const areas = o.fora ? BES.areas : uniq(sv.map(x=>x.area));
         const subs = o.fora ? uniq(BES.s.filter(x=>x.area===o.setor).map(x=>x.sub)) : uniq(sv.filter(x=>x.area===o.setor).map(x=>x.sub));
@@ -1349,13 +1355,13 @@ function html3(){
           <label class="f">Saída<input type="time" step="60" data-et="out" data-eq="${eq.id}" data-k="${o.k}" value="${hm(o.out)}"></label>
           <label class="alm"><input type="checkbox" data-et="alm" data-eq="${eq.id}" data-k="${o.k}" ${o.alm?"checked":""}> Almoço ${hm(J.almIni)}–${hm(J.almFim)}</label>
         </div>
-        ${lo.length?`<details class="ind" ${alerta?"open":""}><summary>Avisos e observação${alerta?" · tem aviso":""}</summary><div class="lrows">${lo.map(l=>lineHTML(l,d.linhas)).join("")}</div></details>`:""}
+        ${lo.length?`<details class="ind" ${alerta?"open":""}><summary>Horário de cada pessoa (${lo.length})${alerta?" · tem aviso":""}</summary><div class="lrows">${lo.map(l=>lineHTML(l,d.linhas)).join("")}</div></details>`:""}
       </div>`; }).join("")}
-      <button class="btn small" data-addord="${eq.id}">+ Adicionar ordem neste recurso</button>
+      <button class="btn small" data-addord="${eq.id}">+ Adicionar ordem nesta equipe</button>
     </div>`; }).join("");
   return `${novoHTML}
-    ${eqHTML || `<div class="empty">Nenhum recurso ainda. Escolha a modalidade e o recurso acima.</div>`}
-    <section class="card">${limparHTML(3,"Apagar todos os recursos e ordens? O que foi preenchido na tela 4 (avanço, ocorrências, equipamentos e fotos) também será apagado.")}</section>
+    ${eqHTML || `<div class="empty">Nenhuma equipe ainda. Escolha o recurso e marque as pessoas acima.</div>`}
+    <section class="card">${limparHTML(3,"Apagar todas as equipes e ordens? O que foi preenchido na tela 4 (avanço, ocorrências, equipamentos e fotos) também será apagado.")}</section>
     ${errosHTML(3)}`;
 }
 function lineHTML(l, all){
@@ -1380,7 +1386,7 @@ function html4(){
     const ordOpts=sel=>`<option value="">Geral (dia todo)</option>`+eq.ordens.filter(o=>o.ordem).map(o=>`<option ${o.ordem===sel?"selected":""}>${esc(o.ordem)}</option>`).join("");
     return `<div class="eqcard">
     <div class="eqhead"><h3>${eqNome(eq)}</h3>${pend?`<span class="chip warn">${pend} pendente${pend>1?"s":""}</span>`:`<span class="chip ok">Completo</span>`}</div>
-    <p class="hint">${esc(eq.rec||"")} · ${esc(eq.mod||"")} · ${eq.qtd} ${eq.qtd==1?"pessoa":"pessoas"}</p>
+    <p class="hint"><b>${esc(eq.rec||"")}</b> · ${eq.membros.map(esc).join(", ")}</p>
     <div class="rsub" style="border-top:0;padding-top:0"><h3>Avanço das ordens</h3>
       ${eq.ordens.filter(o=>o.ordem).map(o=>{ const conc=o.status==="Concluída", av=conc?100:(r.ord[o.ordem]||{}).av, ant=avAnterior(o.ordem);
         return `<div class="ordr"><div class="oh"><b>${esc(o.ordem)}</b><span class="chip ${conc?"ok":"info"}">${esc(o.status)}</span></div>
@@ -1430,18 +1436,18 @@ function html5(){
   const r=d.rdo;
   return `<section class="card"><h2>Resumo do dia</h2>
       <div class="pvgrid"><label class="f">Data (toque para corrigir)<input type="date" id="fData" value="${trocaData?trocaData.para:curDate}"></label><div><span class="hint">Encarregado</span><b>${esc(S.enc||"—")}</b></div>
-      <div><span class="hint">Pessoas</span><b>${pessoasDe(lin)}</b></div><div><span class="hint">Horas-homem</span><b>${durTxt(hhDe(lin))}</b></div></div>
+      <div><span class="hint">Pessoas</span><b>${new Set(lin.map(pkey)).size}</b></div><div><span class="hint">Horas-homem</span><b>${durTxt(hhDe(lin))}</b></div></div>
       ${trocaHTML()}
       <p class="hint">${periodosT2(d).map(([k,n])=>`${n}: ${esc(r.clima[k]||"—")}, ${esc(r.cond[k]||"—")}`).join(" · ")}</p></section>
     ${d.equipes.map(eq=>{ const ls=linhasEq(d,eq), rr=eq.rdo;
-      return `<div class="eqcard"><div class="eqhead"><h3>${eqNome(eq)}</h3><span class="chip info">${eq.qtd} ${eq.qtd==1?"pessoa":"pessoas"} · ${durTxt(hhDe(ls))} HH</span></div>
-      <p class="hint">${esc(eq.rec||"")} · ${esc(eq.mod||"")} · ${eq.qtd} ${eq.qtd==1?"pessoa":"pessoas"}</p>
+      return `<div class="eqcard"><div class="eqhead"><h3>${eqNome(eq)}</h3><span class="chip info">${eq.membros.length} ${eq.membros.length===1?"pessoa":"pessoas"} · ${durTxt(hhDe(ls))}</span></div>
+      <p class="hint"><b>${esc(eq.rec||"")}</b> · ${eq.membros.map(esc).join(", ")}</p>
       ${eq.ordens.map(o=>{ const av=o.status==="Concluída"?100:(rr.ord[o.ordem]||{}).av; return `<div class="pvord"><b class="mono">${esc(o.ordem||"—")}</b> <span class="chip ${o.status==="Concluída"?"ok":"info"}">${esc(o.status)}</span> <span class="mono">${hm(o.in)}–${hm(o.out)}</span><br><span class="hint">${esc(setorTxt(o.setor,o.solicitante))}${o.desc?" · "+esc(o.desc):""}</span>${temLT(o)?`<br><span class="hint">Espera da LT: ${ltTxt(o)}</span>`:""}${av!=null?`<div class="pvbar"><span style="width:${av}%"></span></div><span class="hint">Avanço ${av}%</span>`:""}</div>`; }).join("")}
       <p class="hint">${rr.ocorr.length?rr.ocorr.length+" ocorrência(s)":(rr.semOcorr?"Sem ocorrências":"Ocorrências não informadas")} · ${rr.equip.length?rr.equip.map(e=>e.qtd+"× "+esc(e.nome)+(e.ini!=null&&e.fim!=null?` (${hm(e.ini)}–${hm(e.fim)})`:"")).join(", "):"sem equipamentos"} · ${(d.anexos||[]).filter(a=>a.eq===eq.id).length} foto(s)</p>
       <div class="row"><button class="btn small" data-ver-rdo="${eq.id}">Ver RDO da ${eqNome(eq)} em PDF</button></div></div>`; }).join("")}
     ${all.length?`<section class="card"><h2>Antes de enviar</h2><div class="issues">${all.map(i=>`<div class="issue err">${esc(i[1])} ${i[2]<5?`<button class="btn small" data-goto="${i[2]}" style="margin-left:6px">Ir para a tela ${i[2]}</button>`:""}</div>`).join("")}</div></section>`:""}
     <section class="card"><h2>Envio ${chip}</h2>
-      <p class="hint">O botão “Enviar” manda para a usina (<span class="mono" style="user-select:all">${esc(DESTINO_EMAIL)}</span>) <b>uma planilha com todos os recursos</b> e <b>um RDO em PDF por equipe</b> (${d.equipes.length}). Sem internet, o envio fica guardado neste aparelho e sai sozinho quando o sinal voltar.</p>
+      <p class="hint">O botão “Enviar” manda para a usina (<span class="mono" style="user-select:all">${esc(DESTINO_EMAIL)}</span>) <b>uma planilha com todas as pessoas</b> e <b>um RDO em PDF por equipe</b> (${d.equipes.length}). Sem internet, o envio fica guardado neste aparelho e sai sozinho quando o sinal voltar.</p>
       ${ev.length?`<label class="f">Motivo do reenvio (obrigatório)<input id="fMotivo" value="${esc(d.motivo||"")}" placeholder="Ex.: corrigi a saída do João, que ficou até 17:30"></label>`:""}
       <div class="row"><button class="btn small ghost" id="bMailApp">Enviar pelo e-mail do aparelho</button><button class="btn small ghost" id="bGen">Baixar só a planilha .xlsx</button></div>
     </section>`;
@@ -1450,7 +1456,7 @@ function updateBar(){
   const d=day(), lin=d.linhas;
   $("bPrev").textContent = passo===2 ? "Trocar empresa" : "Voltar";
   $("bNext").hidden = passo===5; $("bMail").hidden = passo!==5;
-  $("sum").innerHTML = lin.length ? `<b>${durTxt(hhDe(lin))}</b> HH<br>${pessoasDe(lin)} pessoas · ${d.equipes.length} recurso${d.equipes.length===1?"":"s"}` : `<span>Tela ${passo} de 5</span>`;
+  $("sum").innerHTML = lin.length ? `<b>${durTxt(hhDe(lin))}</b> HH<br>${pessoasDe(lin)} pessoas · ${d.equipes.length} equipe${d.equipes.length===1?"":"s"}` : `<span>Tela ${passo} de 5</span>`;
   if(!qRunning) $("bMail").textContent = d.envios.length ? "Reenviar" : "Enviar";
 }
 function renderSum(){ if(tab==="apont" && S.empresa && !$("vApont").hidden){ if(passo===5) renderApont(); else updateBar(); } }
@@ -1483,6 +1489,7 @@ function lastDay(){ const ks = Object.keys(S.dias).filter(k=>k.startsWith(S.empr
 function usedFull(){ const s=new Set(), by={}; day().linhas.forEach(l=>{ (by[pkey(l)] ||= []).push(l); });
   Object.entries(by).forEach(([k,ls])=>{ const mn=Math.min(...ls.map(l=>l.in)), mx=Math.max(...ls.map(l=>l.out)); if(mn<=J.entrada+J.tol && mx>=J.saida-J.tol) s.add(k); }); return s; }
 function ordErr(o){ return !o.fora && !o.sk ? "Escolha a área, a sub-área e o serviço (ou marque “ordem fora da base”)." : !/^\d{8}$/.test(o.ordem||"") ? "A ordem precisa ter 8 dígitos." : !o.setor ? "Escolha a área da ordem." : !o.solicitante ? "Escolha a sub-área da ordem." : (o.desc||"").trim().length<5 ? "Descreva o serviço da ordem." : ""; }
+function remarcar(ns){ ns.forEach(n=>{ const c=document.querySelector(`#people input[value="${CSS.escape(n)}"]`); if(c) c.checked=true; }); }
 function marcados(){ return [...document.querySelectorAll("#people input:checked")].map(x=>x.value); }
 function colocar(eq, nomes){
   if(!nomes.length){ toast("Marque as pessoas na lista de disponíveis."); return false; }
@@ -1527,11 +1534,8 @@ document.addEventListener("click", ev=>{
     case "bNext": proximo(); break;
     case "bRepeat": repeat(); break;
     case "bTodosDisp": document.querySelectorAll("#people input").forEach(i=>i.checked=true); document.querySelectorAll("#people .person").forEach(p=>p.classList.add("on")); break;
-    case "bNovoRec": { const nv=S.esNovo||{}; if(!nv.rec){ toast("Escolha a modalidade e o recurso."); return; }
-      const eq=novaEquipe(d); eq.mod=nv.mod; eq.rec=nv.rec; eq.qtd=Math.max(1,+(nv.qtd||BES.qPadrao(nv.mod,nv.rec))); eq.membros=[nv.rec]; novaOrdem(eq);
-      S.esNovo={mod:nv.mod, rec:"", qtd:""}; syncTudo(d); save(); renderApont(); const c=document.querySelector(`[data-eqc="${eq.id}"]`); c && c.scrollIntoView({behavior:"smooth",block:"start"}); toast(eq.rec+" adicionado. Escolha a área, a sub-área e o serviço."); break; }
-    case "bNovaEq": { const nomes=marcados(); if(!nomes.length){ toast("Marque as pessoas na lista de disponíveis."); return; }
-      const eq=novaEquipe(d); colocar(eq, nomes); syncTudo(d); save(); renderApont(); const c=document.querySelector(`[data-eqc="${eq.id}"]`); c && c.scrollIntoView({behavior:"smooth",block:"start"}); toast(eqNome(eq)+" criada. Preencha a ordem."); break; }
+    case "bNovaEq": { const nomes=marcados(), nv=S.esNovo||{}; if(!nv.rec){ toast("Escolha a modalidade e o recurso."); return; } if(!nomes.length){ toast("Marque as pessoas na lista de disponíveis."); return; }
+      const eq=novaEquipe(d); eq.mod=nv.mod; eq.rec=nv.rec; colocar(eq, nomes); S.esNovo={mod:nv.mod, rec:""}; syncTudo(d); save(); renderApont(); const c=document.querySelector(`[data-eqc="${eq.id}"]`); c && c.scrollIntoView({behavior:"smooth",block:"start"}); toast(eqNome(eq)+" criada. Preencha a ordem."); break; }
     case "bGen": generate(); break;
     case "bMail": sendMail(); break;
     case "bMailApp": sendViaApp(); break;
@@ -1539,10 +1543,8 @@ document.addEventListener("click", ev=>{
 });
 document.addEventListener("change", ev=>{
   const t=ev.target; if(!t.closest || !t.closest("#vApont")) return; const d=day(), ds=t.dataset;
-  if(t.id==="esMod"){ S.esNovo={mod:t.value, rec:"", qtd:""}; save(); renderApont(); return; }
-  if(t.id==="esRec"){ S.esNovo.rec=t.value; S.esNovo.qtd = t.value ? BES.qPadrao(S.esNovo.mod,t.value) : ""; save(); renderApont(); return; }
-  if(t.id==="esQtd"){ S.esNovo.qtd=Math.max(1,Math.min(99,+t.value||1)); save(); return; }
-  if(ds.eqqtd){ const eq=findEq(ds.eqqtd); eq.qtd=Math.max(1,Math.min(99,+t.value||1)); syncTudo(d); save(); renderApont(); return; }
+  if(t.id==="esMod"){ const marc=marcados(); S.esNovo={mod:t.value, rec:""}; save(); renderApont(); remarcar(marc); return; }
+  if(t.id==="esRec"){ const marc=marcados(); S.esNovo.rec=t.value; save(); renderApont(); remarcar(marc); return; }
   if(ds.es){ const eq=findEq(ds.eq), o=eq.ordens.find(x=>x.k===ds.k);
     if(ds.es==="fora"){ o.fora=t.checked; o.sk=""; if(!o.fora){ o.ordem=""; o.desc=""; o.local=""; } }
     if(ds.es==="area"){ o.setor=t.value; o.solicitante=""; o.sk=""; if(!o.fora){ o.ordem=""; o.desc=""; o.local=""; } }

@@ -26,10 +26,10 @@ const EMAILS_EXTRAS = {
 
 const ABAS = {
   REGISTRO: ['RECEBIDO EM', 'ID ENVIO', 'EMPRESA', 'DATA', 'ENVIO Nº', 'SITUAÇÃO', 'MOTIVO DO REENVIO', 'ENCARREGADO', 'PESSOAS', 'ARQUIVO', 'ANEXOS'],
-  BASE: ['ID ENVIO', 'RECEBIDO EM', 'ENVIO Nº', 'SITUAÇÃO', 'EMPRESA', 'DATA', '(LIVRE)', 'RECURSO', 'ENTRADA', 'SAÍDA ALMOÇO',
-         'VOLTA ALMOÇO', 'SAÍDA', 'HORAS', 'ORDEM', 'ÁREA', 'SUB-ÁREA', 'DESCRIÇÃO SERVIÇOS', 'STATUS DA ORDEM', 'OBSERVAÇÃO',
+  BASE: ['ID ENVIO', 'RECEBIDO EM', 'ENVIO Nº', 'SITUAÇÃO', 'EMPRESA', 'DATA', 'MATRÍCULA', 'COLABORADOR', 'ENTRADA', 'SAÍDA ALMOÇO',
+         'VOLTA ALMOÇO', 'SAÍDA', 'TOTAL', 'ORDEM', 'ÁREA', 'SUB-ÁREA', 'DESCRIÇÃO SERVIÇOS', 'STATUS DA ORDEM', 'OBSERVAÇÃO',
          'ENCARREGADO', 'MOTIVO DO REENVIO', 'EQUIPE', 'INÍCIO ESPERA LT', 'FIM ESPERA LT', 'TEMPO ESPERA LT',
-         'MODALIDADE', 'PESSOAS', 'HH', 'LOCAL DE INSTALAÇÃO', 'FORA DA BASE'],
+         'MODALIDADE', 'RECURSO', 'LOCAL DE INSTALAÇÃO', 'FORA DA BASE'],
   SETORES: ['SETOR', 'E-MAILS (CÓPIA)'],
   EMAILS_EMPRESAS: ['EMPRESA', 'E-MAILS (CÓPIA)'],
   RASCUNHOS: ['EMPRESA', 'DATA', 'APARELHO', 'ID DO APARELHO', 'ATUALIZADO', 'TELA', 'ARQUIVO'],
@@ -128,7 +128,7 @@ function receberEnvio_(p) {
   const linhas = (p.linhas || []).map(l => [p.id, agora, p.envio || 1, 'VÁLIDO', p.empresa, "'" + p.data, l.mat ? "'" + l.mat : '', l.nome,
     l.entrada, l.saidaAlm || '', l.voltaAlm || '', l.saida, l.total, l.ordem, l.setor || '', l.solicitante || '', l.desc || '',
     l.status || '', l.obs || '', p.encarregado || '', p.motivo || '', l.equipe || '', l.ltIni || '', l.ltFim || '', l.ltTempo || '',
-    l.modalidade || '', l.pessoas || '', l.hh || '', l.local || '', l.fora || '']);
+    l.modalidade || '', l.recurso || '', l.local || '', l.fora || '']);
   if (linhas.length) base.getRange(base.getLastRow() + 1, 1, linhas.length, linhas[0].length).setValues(linhas);
 
   // o dia foi enviado: o rascunho não serve mais
@@ -280,7 +280,7 @@ function relatorio_(empresa, de, ate) {
     .filter(r => r[3] === 'VÁLIDO' && r[4] === empresa && iso(r[5]) >= a && iso(r[5]) <= b)
     .map(r => ({ envio: r[2], data: r[5], mat: r[6], nome: r[7], entrada: r[8], saidaAlm: r[9], voltaAlm: r[10], saida: r[11], total: r[12],
       ordem: r[13], setor: r[14], solicitante: r[15], desc: r[16], status: r[17], obs: r[18], encarregado: r[19],
-      equipe: r[21], ltIni: r[22], ltFim: r[23], ltTempo: r[24], modalidade: r[25], pessoas: r[26], hh: r[27], local: r[28], fora: r[29] }));
+      equipe: r[21], ltIni: r[22], ltFim: r[23], ltTempo: r[24], modalidade: r[25], recurso: r[26], local: r[27], fora: r[28] }));
 }
 
 // e-mails em cópia da empresa: os da Área do administrador (aba EMAILS_EMPRESAS) + os fixos em EMAILS_EXTRAS

@@ -1,6 +1,6 @@
 # Apontamento Terceiros Entressafra
 
-Formulário das empresas terceiras para a entressafra (Lins Agroindustrial). Igual ao Apontamento de Terceiros, mas na tela 3 a equipe escolhe **Modalidade → Recurso → Área → Sub-área → Serviço**, e a ordem e a descrição vêm da base.
+Formulário das empresas terceiras para a entressafra (Lins Agroindustrial). Igual ao Apontamento de Terceiros, mas na tela 3 a equipe é montada escolhendo o **recurso** (ex.: MEC-001) e marcando as pessoas da empresa; em cada ordem escolhe **Área → Sub-área → Serviço** e a ordem e a descrição vêm da base.
 
 - `index.html` – o formulário
 - `base.json` – a base de ordens, gerada da planilha de importação (aba `Tabela_Tarefas1`)
