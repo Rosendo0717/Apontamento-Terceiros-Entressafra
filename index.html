@@ -30,7 +30,7 @@
 html,body{background:var(--bg)}
 body{color:var(--ink);font:15px/1.45 var(--f-body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 120px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
-.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}.wrap>*{min-width:0}.wrap .wrap{width:100%}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}.wrap>*{min-width:0}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}@media (max-width:560px){.grid3{grid-template-columns:1fr 1fr}.grid3>:last-child{grid-column:1/-1}}.wrap .wrap{width:100%}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;display:flex;flex-direction:column;gap:10px}
 header.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--lins-azul) 0 82%,var(--lins-verde) 82% 100%)}
 .logoPlate{background:#ffffff;border-radius:8px;padding:14px 12px;display:flex;justify-content:center}
@@ -61,7 +61,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .ordinfo{background:var(--sunk);border:1px dashed var(--line);border-radius:8px;padding:10px;font-size:.85rem;display:grid;gap:2px}
 .ordinfo b{font-weight:600}
-.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .person{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);cursor:pointer;min-height:48px}
 .person input{width:20px;height:20px;min-height:0;accent-color:var(--accent);flex:none}
 .person .nm{font-weight:500;line-height:1.2}
@@ -1308,21 +1308,24 @@ function html3(){
   const pessoasHTML = !fs.length ? `<div class="empty">Nenhum funcionário cadastrado para esta empresa. Cadastre na aba Cadastro ou fale com a usina.</div>`
     : !disp.length ? `<div class="empty">Todo mundo já está numa equipe com o dia completo.</div>`
     : `<div class="people" id="people">${disp.map(f=>{ const em=naEq(f.nome); return `<label class="person"><input type="checkbox" value="${esc(f.nome)}"><span><span class="nm">${esc(f.nome)}</span>${f.mat||em.length?`<br><span class="mt">${[f.mat, em.length?"já na "+em.join(", "):""].filter(Boolean).map(esc).join(" · ")}</span>`:""}</span></label>`; }).join("")}</div>
-      <div class="row"><button class="btn small ghost" id="bTodosDisp">Marcar todos</button><button class="btn small primary" id="bNovaEq" ${nv.rec?"":"disabled"}>Criar equipe ${nv.rec?esc(nv.rec)+" ":""}com os marcados</button>${d.equipes.map(e=>`<button class="btn small" data-colocar="${e.id}">Colocar na ${eqNome(e)}${e.rec?" · "+esc(e.rec):""}</button>`).join("")}</div>`;
-  const novoHTML = `<section class="card"><h2>Montar equipe</h2>
-    <p class="hint">Escolha a modalidade e o recurso (ex.: MEC-001), marque as pessoas que trabalharam nele e toque em “Criar equipe”.</p>
-    <div class="grid">
+      <div class="row"><button class="btn small ghost" id="bTodosDisp">Marcar todos</button><button class="btn small primary" id="bNovaEq">Criar equipe com os marcados</button>${d.equipes.map(e=>`<button class="btn small" data-colocar="${e.id}">Colocar na ${eqNome(e)}${e.rec?" · "+esc(e.rec):""}</button>`).join("")}</div>`;
+  const qp = nv.rec ? BES.qPadrao(nv.mod,nv.rec) : "";
+  const novoHTML = `<section class="card"><h2>Adicionar recurso</h2>
+    <p class="hint">Escolha a modalidade e o recurso (a equipe) que trabalhou hoje. O número entre colchetes da base (ex.: MEC-001[2]) é a quantidade de pessoas prevista.</p>
+    <div class="grid3">
       <label class="f">Modalidade<select id="esMod">${op(BES.mods, nv.mod)}</select></label>
       <label class="f">Nome do recurso<select id="esRec" ${nv.mod?"":"disabled"}>${op(recs, nv.rec, nv.mod?"Escolha…":"Escolha a modalidade primeiro")}</select></label>
-    </div>
-    ${nv.rec && BES.qPadrao(nv.mod,nv.rec)>1 ? `<p class="hint">Na programação, o ${esc(nv.rec)} está previsto com ${BES.qPadrao(nv.mod,nv.rec)} pessoas.</p>` : ""}
-    <h3 style="margin:6px 0 0">Pessoas disponíveis</h3>
+      <label class="f">Pessoas no recurso<input value="${qp}" readonly tabindex="-1" placeholder="—" title="Previsto na base"></label>
+    </div></section>
+    <section class="card"><h2>Pessoas disponíveis <span class="mono">${disp.length}</span></h2>
+    <p class="hint">Marque quem trabalhou junto e crie a equipe. Quem já está com o dia completo sai desta lista.</p>
     ${pessoasHTML}</section>`;
   const eqHTML = d.equipes.map(eq=>{ const ls=linhasEq(d,eq), sv=servEq(eq);
     return `<div class="eqcard" data-eqc="${eq.id}">
       <div class="eqhead"><h3>${eqNome(eq)} · ${esc(eq.rec||"sem recurso")}</h3><span class="row"><span class="chip info">${eq.membros.length} ${eq.membros.length===1?"pessoa":"pessoas"} · ${durTxt(hhDe(ls))}</span>
-        <button class="btn small ghost danger" data-rmeq="${eq.id}">${confRm==="eq:"+eq.id?"Confirmar remoção":"Remover equipe"}</button></span></div>
-      <span class="hint">Modalidade: <b>${esc(eq.mod||"—")}</b></span>
+        <button class="btn small ghost danger" data-rmeq="${eq.id}">${confRm==="eq:"+eq.id?"Confirmar remoção":"Remover recurso"}</button></span></div>
+      <div class="grid"><span class="hint" style="align-self:end">Modalidade: <b>${esc(eq.mod||"—")}</b>${eq.rec?` · previsto na base: ${BES.qPadrao(eq.mod,eq.rec)}`:""}</span>
+        <label class="f">Pessoas no recurso hoje<input value="${eq.membros.length}" readonly tabindex="-1"></label></div>
       <div class="mchips">${eq.membros.map(n=>`<span class="mchip">${esc(n)}<button type="button" data-rmm="${eq.id}" data-nome="${esc(n)}" aria-label="Tirar ${esc(n)} da equipe">×</button></span>`).join("") || `<span class="hint">Marque pessoas acima e toque em “Colocar na ${eqNome(eq)}”.</span>`}</div>
       ${eq.ordens.map((o,i)=>{ const lo=ls.filter(l=>l.ok===o.k), alerta=lo.some(l=>l.custom||lineFlags(l,d.linhas).some(f=>f[0]!=="info"));
         const areas = o.fora ? BES.areas : uniq(sv.map(x=>x.area));
@@ -1357,7 +1360,7 @@ function html3(){
         </div>
         ${lo.length?`<details class="ind" ${alerta?"open":""}><summary>Horário de cada pessoa (${lo.length})${alerta?" · tem aviso":""}</summary><div class="lrows">${lo.map(l=>lineHTML(l,d.linhas)).join("")}</div></details>`:""}
       </div>`; }).join("")}
-      <button class="btn small" data-addord="${eq.id}">+ Adicionar ordem nesta equipe</button>
+      <button class="btn small" data-addord="${eq.id}">+ Adicionar ordem neste recurso</button>
     </div>`; }).join("");
   return `${novoHTML}
     ${eqHTML || `<div class="empty">Nenhuma equipe ainda. Escolha o recurso e marque as pessoas acima.</div>`}
