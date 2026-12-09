@@ -400,6 +400,13 @@ async function carregarBase(){
 const uniq = a => [...new Set(a)].sort((x,y)=>x.localeCompare(y,"pt"));
 const recursosDe = m => BES ? uniq(BES.s.filter(x=>x.mod===m).map(x=>x.rec)) : [];
 const servEq = eq => BES ? BES.s.filter(x=>x.mod===eq.mod && x.rec===eq.rec) : [];
+/* serviços da base, sem depender do recurso: área + sub-área + descrição + local, com as ordens que existirem */
+let SERV=null;
+function servicos(){ if(SERV || !BES) return SERV||[]; const m=new Map();
+  BES.s.forEach(x=>{ const k=[x.area,x.sub,x.desc,x.local].join("¦"); let v=m.get(k);
+    if(!v){ v={sk:k, area:x.area, sub:x.sub, desc:x.desc, local:x.local, ordens:new Set(), recs:new Set()}; m.set(k,v); }
+    if(x.ordem) v.ordens.add(x.ordem); v.recs.add(x.rec); });
+  SERV=[...m.values()].map(v=>({...v, ordens:[...v.ordens].sort(), recs:[...v.recs].sort()})).sort((a,b)=>a.desc.localeCompare(b.desc,"pt")); return SERV; }
 const findOrd = n => day().ordens[n];
 const pkey = l => l.nome;
 const qtdL = l => 1;
@@ -1328,11 +1335,12 @@ function html3(){
         <label class="f">Pessoas no recurso hoje<input value="${eq.membros.length}" readonly tabindex="-1"></label></div>
       <div class="mchips">${eq.membros.map(n=>`<span class="mchip">${esc(n)}<button type="button" data-rmm="${eq.id}" data-nome="${esc(n)}" aria-label="Tirar ${esc(n)} da equipe">×</button></span>`).join("") || `<span class="hint">Marque pessoas acima e toque em “Colocar na ${eqNome(eq)}”.</span>`}</div>
       ${eq.ordens.map((o,i)=>{ const lo=ls.filter(l=>l.ok===o.k), alerta=lo.some(l=>l.custom||lineFlags(l,d.linhas).some(f=>f[0]!=="info"));
-        const areas = o.fora ? BES.areas : uniq(sv.map(x=>x.area));
-        const subs = o.fora ? uniq(BES.s.filter(x=>x.area===o.setor).map(x=>x.sub)) : uniq(sv.filter(x=>x.area===o.setor).map(x=>x.sub));
-        const servs = sv.filter(x=>x.area===o.setor && x.sub===o.solicitante);
+        const SV=servicos(), areas = BES.areas;
+        const subs = uniq(SV.filter(x=>x.area===o.setor).map(x=>x.sub));
+        const servs = SV.filter(x=>x.area===o.setor && x.sub===o.solicitante);
         const base = !o.fora && o.sk ? servs.find(x=>x.sk===o.sk) : null;
-        const servOpts = `<option value="">${o.solicitante?"Escolha o serviço…":"Escolha a sub-área primeiro"}</option>`+servs.map(x=>`<option value="${esc(x.sk)}" ${x.sk===o.sk?"selected":""}>${esc((x.ordem?x.ordem+" · ":"")+x.desc+(x.local?" — "+x.local:""))}</option>`).join("");
+        const servOpts = `<option value="">${o.solicitante?"Escolha o serviço…":"Escolha a sub-área primeiro"}</option>`+servs.map(x=>`<option value="${esc(x.sk)}" ${x.sk===o.sk?"selected":""}>${esc(x.desc+(x.local?" — "+x.local:""))}</option>`).join("");
+        const ordSel = base && base.ordens.length;
         return `<div class="ordr" data-ok="${o.k}">
         <div class="oh"><b style="font-family:var(--f-display)">Ordem ${i+1}</b><button class="btn small ghost danger" data-rmord="${eq.id}" data-k="${o.k}">${confRm==="o:"+o.k?"Confirmar":"Remover ordem"}</button></div>
         <div>
@@ -1341,12 +1349,13 @@ function html3(){
         </div>
         ${o.fora ? "" : `<label class="f">Serviço da base<select data-es="serv" data-eq="${eq.id}" data-k="${o.k}" ${o.solicitante?"":"disabled"}>${servOpts}</select></label>`}
         <label class="alm"><input type="checkbox" data-es="fora" data-eq="${eq.id}" data-k="${o.k}" ${o.fora?"checked":""}> Ordem fora da base (digitar ordem e descrição)</label>
-        ${base ? `<div class="hint">Local de instalação: <b class="mono">${esc(base.local||"—")}</b> · ${base.nops} ${base.nops==1?"tarefa":"tarefas"} previstas · ${String(base.h).replace(".",",")} HH previsto</div>` : ""}
+        ${base ? `<div class="hint">Local de instalação: <b class="mono">${esc(base.local||"—")}</b>${base.recs.length?` · Recursos previstos: ${base.recs.map(esc).join(", ")}`:""}</div>` : ""}
         <div class="grid">
-          <label class="f">Nº da ordem<input data-eo="ordem" data-eq="${eq.id}" data-k="${o.k}" value="${esc(o.ordem)}" inputmode="numeric" maxlength="8" placeholder="40500000" class="mono" ${base&&base.ordem?"readonly":""}></label>
+          ${ordSel ? `<label class="f">Ordem<select data-es="ord" data-eq="${eq.id}" data-k="${o.k}" class="mono">${base.ordens.length>1?`<option value="">Escolha a ordem…</option>`:""}${base.ordens.map(n=>`<option ${n===o.ordem?"selected":""}>${n}</option>`).join("")}</select></label>`
+            : `<label class="f">Nº da ordem<input data-eo="ordem" data-eq="${eq.id}" data-k="${o.k}" value="${esc(o.ordem)}" inputmode="numeric" maxlength="8" placeholder="${!o.fora && !base ? "Escolha o serviço primeiro" : "40500000"}" class="mono" ${!o.fora && !base ? "disabled" : ""}></label>`}
           <label class="f">Status<select data-eo="status" data-eq="${eq.id}" data-k="${o.k}"><option ${o.status==="Em andamento"?"selected":""}>Em andamento</option><option ${o.status==="Concluída"?"selected":""}>Concluída</option></select></label>
         </div>
-        ${base && !base.ordem ? `<span class="hint">Este serviço ainda está sem nº de ordem na base: digite a ordem.</span>` : ""}
+        ${base && !base.ordens.length ? `<span class="hint">Este serviço ainda está sem nº de ordem na base: digite a ordem.</span>` : ""}
         <label class="f">Descrição do serviço<input data-eo="desc" data-eq="${eq.id}" data-k="${o.k}" value="${esc(o.desc)}" placeholder="${o.fora?"Descreva o serviço":"Vem da base ao escolher o serviço"}" ${base?"readonly":""}></label>
         <div class="grid">
           <label class="f">Início da espera da LT<input type="time" step="60" data-elt="ltIni" data-eq="${eq.id}" data-k="${o.k}" value="${o.ltIni!=null?hm(o.ltIni):""}"></label>
@@ -1491,7 +1500,7 @@ function repeat(){
 function lastDay(){ const ks = Object.keys(S.dias).filter(k=>k.startsWith(S.empresa+"|") && (S.dias[k].linhas.length || (S.dias[k].equipes||[]).length)).map(k=>k.split("|")[1]).filter(x=>x<curDate).sort(); return ks.pop()||null; }
 function usedFull(){ const s=new Set(), by={}; day().linhas.forEach(l=>{ (by[pkey(l)] ||= []).push(l); });
   Object.entries(by).forEach(([k,ls])=>{ const mn=Math.min(...ls.map(l=>l.in)), mx=Math.max(...ls.map(l=>l.out)); if(mn<=J.entrada+J.tol && mx>=J.saida-J.tol) s.add(k); }); return s; }
-function ordErr(o){ return !o.fora && !o.sk ? "Escolha a área, a sub-área e o serviço (ou marque “ordem fora da base”)." : !/^\d{8}$/.test(o.ordem||"") ? "A ordem precisa ter 8 dígitos." : !o.setor ? "Escolha a área da ordem." : !o.solicitante ? "Escolha a sub-área da ordem." : (o.desc||"").trim().length<5 ? "Descreva o serviço da ordem." : ""; }
+function ordErr(o){ return !o.fora && !o.sk ? "Escolha a área, a sub-área e o serviço (ou marque “ordem fora da base”)." : !o.ordem ? "Escolha ou digite o nº da ordem." : !/^\d{8}$/.test(o.ordem||"") ? "A ordem precisa ter 8 dígitos." : !o.setor ? "Escolha a área da ordem." : !o.solicitante ? "Escolha a sub-área da ordem." : (o.desc||"").trim().length<5 ? "Descreva o serviço da ordem." : ""; }
 function remarcar(ns){ ns.forEach(n=>{ const c=document.querySelector(`#people input[value="${CSS.escape(n)}"]`); if(c) c.checked=true; }); }
 function marcados(){ return [...document.querySelectorAll("#people input:checked")].map(x=>x.value); }
 function colocar(eq, nomes){
@@ -1552,7 +1561,8 @@ document.addEventListener("change", ev=>{
     if(ds.es==="fora"){ o.fora=t.checked; o.sk=""; if(!o.fora){ o.ordem=""; o.desc=""; o.local=""; } }
     if(ds.es==="area"){ o.setor=t.value; o.solicitante=""; o.sk=""; if(!o.fora){ o.ordem=""; o.desc=""; o.local=""; } }
     if(ds.es==="sub"){ o.solicitante=t.value; o.sk=""; if(!o.fora){ o.ordem=""; o.desc=""; o.local=""; } }
-    if(ds.es==="serv"){ const x=servEq(eq).find(y=>y.sk===t.value); o.sk=x?x.sk:""; o.desc=x?x.desc:""; o.local=x?x.local:""; o.ordem=x&&x.ordem?x.ordem:(x?o.ordem:""); }
+    if(ds.es==="serv"){ const x=servicos().find(y=>y.sk===t.value); o.sk=x?x.sk:""; o.desc=x?x.desc:""; o.local=x?x.local:""; o.ordem = x && x.ordens.length===1 ? x.ordens[0] : (x && x.ordens.includes(o.ordem) ? o.ordem : (x && !x.ordens.length ? o.ordem : "")); }
+    if(ds.es==="ord"){ o.ordem=t.value; }
     syncTudo(d); save(); renderApont(); return; }
   if(t.closest("#people")){ t.closest(".person").classList.toggle("on", t.checked); return; }
   if(t.id==="fData"){ const v=t.value; if(!v) return;
